@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import Foundation
+import QuartzCore
 
 // MARK: - Logging
 
@@ -1163,6 +1164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyRef: EventHotKeyRef?
     private var popover: NSPopover?
     private var statusLabel: NSTextField?
+    private var copyButton: NSButton?
     private let defaultStatusImage: NSImage = {
         NSImage(systemSymbolName: "envelope.and.arrow.down", accessibilityDescription: "MailToClipboard")
             ?? NSImage(systemSymbolName: "envelope", accessibilityDescription: "MailToClipboard")
@@ -1212,34 +1214,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return field
         }
 
-        let iconView = NSImageView(image: NSApp.applicationIconImage)
-        iconView.imageScaling = .scaleProportionallyUpOrDown
-        iconView.widthAnchor.constraint(equalToConstant: 34).isActive = true
-        iconView.heightAnchor.constraint(equalToConstant: 34).isActive = true
-
-        let header = NSStackView(views: [
-            iconView,
-            label("MailToClipboard", size: 15, weight: .semibold),
-        ])
-        header.orientation = .horizontal
-        header.alignment = .centerY
-        header.spacing = 10
-
         let status = label("Not copied yet", size: 12, color: .secondaryLabelColor)
+        status.alignment = .center
         statusLabel = status
 
         let copyButton = NSButton(title: "Copy ⌃⌥⌘C", target: self, action: #selector(copyButtonClicked))
         copyButton.bezelStyle = .rounded
         copyButton.controlSize = .large
-        copyButton.font = .systemFont(ofSize: 13, weight: .medium)
+        copyButton.bezelColor = .controlAccentColor
+        self.copyButton = copyButton
+        setCopyTitle("Copy ⌃⌥⌘C")
 
         let quitButton = NSButton(title: "Quit", target: self, action: #selector(quitApp))
-        quitButton.bezelStyle = .rounded
-        quitButton.controlSize = .small
+        quitButton.bezelStyle = .inline
+        quitButton.font = .systemFont(ofSize: 12)
+        quitButton.contentTintColor = .secondaryLabelColor
 
-        let stack = NSStackView(views: [header, status, copyButton, quitButton])
+        let stack = NSStackView(views: [status, copyButton, quitButton])
         stack.orientation = .vertical
-        stack.alignment = .leading
+        stack.alignment = .centerX
         stack.spacing = 10
         stack.edgeInsets = NSEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -1270,8 +1263,54 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func copyButtonClicked() {
         if performCopy(fromHotKey: false) {
-            popover?.performClose(nil)
+            copyButton?.bezelColor = .systemGreen
+            setCopyTitle("✓ Copied")
+            bounce(copyButton, maxScale: 1.05)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { [weak self] in
+                self?.restoreCopyButton()
+                self?.popover?.performClose(nil)
+            }
+        } else {
+            shake(statusLabel)
         }
+    }
+
+    private func setCopyTitle(_ text: String) {
+        copyButton?.attributedTitle = NSAttributedString(string: text, attributes: [
+            .foregroundColor: NSColor.white,
+            .font: NSFont.systemFont(ofSize: 13, weight: .medium),
+        ])
+    }
+
+    private func restoreCopyButton() {
+        copyButton?.bezelColor = .controlAccentColor
+        setCopyTitle("Copy ⌃⌥⌘C")
+    }
+
+    private func bounce(_ view: NSView?, maxScale: CGFloat = 1.28) {
+        guard let view else { return }
+        view.wantsLayer = true
+        let anim = CAKeyframeAnimation(keyPath: "transform.scale")
+        // Small maxScale (wide Copy button) stays within the panel margins.
+        anim.values = [
+            1.0,
+            maxScale,
+            1.0 - (maxScale - 1.0) * 0.4,
+            1.0 + (maxScale - 1.0) * 0.2,
+            1.0,
+        ]
+        anim.keyTimes = [0, 0.35, 0.6, 0.82, 1]
+        anim.duration = 0.5
+        view.layer?.add(anim, forKey: "bounce")
+    }
+
+    private func shake(_ view: NSView?) {
+        guard let view else { return }
+        view.wantsLayer = true
+        let anim = CAKeyframeAnimation(keyPath: "transform.translation.x")
+        anim.values = [0, -6, 6, -4, 4, 0]
+        anim.duration = 0.32
+        view.layer?.add(anim, forKey: "shake")
     }
 
     @objc private func quitApp() {
@@ -1279,12 +1318,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func updateStatus(_ text: String) {
-        statusLabel?.stringValue = text
+        guard let label = statusLabel else { return }
+        guard label.stringValue != text else { return }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.14
+            label.animator().alphaValue = 0
+        }, completionHandler: { [weak label] in
+            guard let label else { return }
+            label.stringValue = text
+            NSAnimationContext.runAnimationGroup({ context in
+                context.duration = 0.18
+                label.animator().alphaValue = 1
+            })
+        })
     }
 
     private func flashCopiedIcon() {
         guard let button = statusItem?.button else { return }
         button.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: "Copied")
+        bounce(button)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
             self?.statusItem?.button?.image = self?.defaultStatusImage
         }
