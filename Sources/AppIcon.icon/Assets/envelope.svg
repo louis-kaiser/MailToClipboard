@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Envelope: 692x420 (ratio 1.65), generously rounded corners -->
+  <rect x="166" y="302" width="692" height="420" rx="92" fill="#FFFFFF"/>
+  <!-- Flap: single rounded chevron band in black, apex at 57% of envelope height -->
+  <polyline points="248,392 512,540 776,392" fill="none" stroke="#000000" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -26,6 +26,29 @@ swiftc -O \
 
 cp Sources/Info.plist "$APP_DIR/Contents/Info.plist"
 cp Sources/AppIcon.icns "$APP_DIR/Contents/Resources/AppIcon.icns"
+
+# Liquid Glass icon: compile the Icon Composer package (.icon) with actool
+# when a full Xcode install is present. macOS 26+ uses the compiled
+# Assets.car (CFBundleIconName); the committed .icns above is the fallback
+# for older systems and for Command-Line-Tools-only builds.
+ACTOOL=""
+[[ -x /Applications/Xcode.app/Contents/Developer/usr/bin/actool ]] && ACTOOL=/Applications/Xcode.app/Contents/Developer/usr/bin/actool
+if [[ -n "$ACTOOL" && -d Sources/AppIcon.icon ]]; then
+  echo "Compiling Icon Composer icon (actool)…"
+  ICON_TMP="$(mktemp -d)"
+  if "$ACTOOL" Sources/AppIcon.icon --compile "$ICON_TMP" \
+      --output-format human-readable-text --notices --warnings --errors \
+      --output-partial-info-plist "$ICON_TMP/partial.plist" \
+      --app-icon AppIcon --include-all-app-icons \
+      --enable-on-demand-resources NO --development-region en \
+      --target-device mac --minimum-deployment-target 26.0 --platform macosx; then
+    [[ -f "$ICON_TMP/Assets.car" ]] && cp "$ICON_TMP/Assets.car" "$APP_DIR/Contents/Resources/Assets.car"
+    [[ -f "$ICON_TMP/AppIcon.icns" ]] && cp "$ICON_TMP/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
+  else
+    echo "warning: actool failed, using committed AppIcon.icns fallback" >&2
+  fi
+  rm -rf "$ICON_TMP"
+fi
 chmod +x "$APP_DIR/Contents/MacOS/$APP_NAME"
 
 echo "Running self-tests…"

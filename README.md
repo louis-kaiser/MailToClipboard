@@ -104,6 +104,15 @@ Info.plist. `build.sh` compiles it with `swiftc`, runs the built-in
 self-tests (`--self-test`: HTML→Markdown conversion, MIME parsing,
 de-duplication), and ad-hoc signs it.
 
+The app icon is an Apple **Icon Composer** package
+(`Sources/AppIcon.icon`: layered SVG artwork + `icon.json` — solid black
+background with a single rounded-envelope layer, Liquid Glass
+shadow/specular/translucency). When a full Xcode install is present,
+`build.sh` compiles it with `actool` into `Assets.car`
+(`CFBundleIconName`, macOS 26+ Liquid Glass); otherwise the committed
+`Sources/AppIcon.icns` fallback is used. Edit the icon in Icon Composer
+(Xcode → Open Developer Tool → Icon Composer) and rebuild.
+
 ```sh
 ./build.sh            # -> build/MailToClipboard.app
 ./build.sh --install  # -> /Applications/MailToClipboard.app
@@ -116,5 +125,5 @@ AppleScript in `MailScript` uses that form.
 
 ## License
 
-[MIT](LICENSE) — free to use, modify, and publish. Icon included
-(`Sources/AppIcon-1024.png`, `Sources/AppIcon.icns`).
+[MIT](LICENSE) — free to use, modify, and publish. Icon source included
+(`Sources/AppIcon.icon`, `Sources/AppIcon-1024.png`, `Sources/AppIcon.icns`).
